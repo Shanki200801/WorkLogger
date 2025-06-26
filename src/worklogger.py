@@ -24,7 +24,6 @@ class WorkLogger:
         
         # Initialize components
         github_token = os.getenv('GITHUB_TOKEN')
-        anthropic_key = os.getenv('ANTHROPIC_API_KEY')
         
         if not github_token:
             raise ValueError("GITHUB_TOKEN environment variable is required")
@@ -38,12 +37,8 @@ class WorkLogger:
             repo_paths=self.config['repositories']
         )
         
-        # Summary generator (Claude API is optional)
-        if anthropic_key:
-            self.summary_generator = SummaryGenerator(anthropic_key)
-        else:
-            print("Warning: ANTHROPIC_API_KEY not found. Using basic summary generation.")
-            self.summary_generator = SummaryGenerator(None)
+        # Initialize summary generator
+        self.summary_generator = SummaryGenerator()
         
         self.worklogs_dir = self.config['output']['worklogs_dir']
         self.days_to_check_back = self.config['settings']['days_to_check_back']
@@ -141,10 +136,8 @@ class WorkLogger:
             
             filtered_repo_info['commits'] = filtered_commits
             
-            # Only include repos that have activity on the target date
-            if (filtered_commits or 
-                (target_date.date() == datetime.now().date() and 
-                 repo_info['uncommitted_changes']['has_changes'])):
+            # Only include repos that have commits on the target date
+            if filtered_commits:
                 filtered_repo_data[repo_path] = filtered_repo_info
         
         return filtered_repo_data

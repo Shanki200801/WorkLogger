@@ -47,19 +47,11 @@ class RepositoryScanner:
         except:
             current_branch = "detached HEAD"
             
-        # Get uncommitted changes
-        uncommitted = self._get_uncommitted_changes(repo)
-        
-        # Get stashed changes
-        stashes = self._get_stashes(repo)
-        
         return {
             'name': repo_name,
             'path': repo_path,
             'current_branch': current_branch,
             'commits': commits,
-            'uncommitted_changes': uncommitted,
-            'stashes': stashes,
             'remote_url': self._get_remote_url(repo)
         }
     
@@ -97,48 +89,6 @@ class RepositoryScanner:
             print(f"Error getting commits: {e}")
             
         return commits
-    
-    def _get_uncommitted_changes(self, repo: git.Repo) -> Dict[str, Any]:
-        """Get uncommitted changes in the repository"""
-        try:
-            # Modified files
-            modified_files = [item.a_path for item in repo.index.diff(None)]
-            
-            # Staged files
-            staged_files = [item.a_path for item in repo.index.diff("HEAD")]
-            
-            # Untracked files
-            untracked_files = repo.untracked_files
-            
-            return {
-                'modified_files': modified_files,
-                'staged_files': staged_files,
-                'untracked_files': list(untracked_files),
-                'has_changes': bool(modified_files or staged_files or untracked_files)
-            }
-        except Exception as e:
-            print(f"Error getting uncommitted changes: {e}")
-            return {
-                'modified_files': [],
-                'staged_files': [],
-                'untracked_files': [],
-                'has_changes': False
-            }
-    
-    def _get_stashes(self, repo: git.Repo) -> List[Dict[str, Any]]:
-        """Get information about stashed changes"""
-        stashes = []
-        try:
-            for i, stash in enumerate(repo.git.stash('list').split('\n')):
-                if stash.strip():
-                    stashes.append({
-                        'index': i,
-                        'description': stash.strip()
-                    })
-        except Exception as e:
-            print(f"Error getting stashes: {e}")
-            
-        return stashes
     
     def _get_remote_url(self, repo: git.Repo) -> str:
         """Get the remote URL of the repository"""
