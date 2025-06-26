@@ -1,0 +1,15 @@
+github:
+  username: "your_github_username"  # Replace with your GitHub username
+  
+repositories:
+  # List of local repositories to monitor
+  - "/Users/shashank-nimbly/Workspace/your-work-repo-1"
+  - "/Users/shashank-nimbly/Workspace/your-work-repo-2"
+  
+output:
+  worklogs_dir: "/Users/shashank-nimbly/Workspace/worklogs"
+  
+settings:
+  days_to_check_back: 7  # How many days back to check for missed logs
+  include_draft_prs: true
+  include_uncommitted_changes: true
