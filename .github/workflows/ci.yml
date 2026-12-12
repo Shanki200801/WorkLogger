@@ -9,4 +9,4 @@ jobs:
         with: { python-version: "3.13", cache: pip }
       - run: pip install -r requirements.txt
       - run: python -m compileall -q src
-      - run: python -c "import src.worklogger"
+      - run: PYTHONPATH=src python -c "import worklogger"
