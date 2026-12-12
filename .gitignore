@@ -98,3 +98,6 @@ config/personal.yaml
 *.tmp
 *.temp
 .cache/
+# WorkLogger local overrides
+config/config.local.json
+config/config.yaml

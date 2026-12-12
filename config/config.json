@@ -1,0 +1,28 @@
+{
+  "github_usernames": [
+    "shashank-nimbly",
+    "Shanki200801"
+  ],
+  "author_emails": [],
+  "repo_roots": [
+    "~/Workspace/Nimbly",
+    "~/Workspace/Personal"
+  ],
+  "repos": [],
+  "exclude_repos": [],
+  "output_dir": "~/Workspace/worklogs",
+  "claude_projects_dir": "~/.claude/projects",
+  "summarizer": {
+    "model": "sonnet",
+    "timeout_seconds": 240
+  },
+  "days_to_check_back": 7,
+  "schedule": {
+    "hour": 17,
+    "minute": 30
+  },
+  "serve_port": 8765,
+  "pages_repo": "Shanki200801/worklogger-site",
+  "local_git": false,
+  "password_env": "WORKLOGGER_PASSWORD"
+}

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WorkLogger</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--mut:#6b7585;--line:#e3e6ec;--acc:#3b6df0;--acc2:#e8eefe;--add:#1a9b52;--del:#d64545}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#171b23;--fg:#e6e9ef;--mut:#8b94a5;--line:#262c38;--acc:#6c93ff;--acc2:#1e2745;--add:#4cc380;--del:#f07070}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:5}
+header h1{font-size:16px;margin:0}header .sp{flex:1}.mut{color:var(--mut)}.small{font-size:12px}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--acc)}button.on{background:var(--acc2);border-color:var(--acc);color:var(--acc)}
+input[type=search],input[type=date]{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+main{display:grid;grid-template-columns:260px 1fr;gap:20px;padding:20px 24px;max-width:1400px;margin:0 auto}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+aside{display:flex;flex-direction:column;gap:16px;align-self:start;position:sticky;top:70px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.panel h3{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:6px}.chip{padding:2px 9px;border-radius:99px;font-size:12px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+.chip.on{background:var(--acc2);border-color:var(--acc);color:var(--acc)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:16px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.tile b{display:block;font-size:22px}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:16px}
+.chart svg{width:100%;height:90px;display:block}
+.day{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+.day>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;gap:12px;align-items:baseline}
+.day>summary::-webkit-details-marker{display:none}.day .date{font-weight:600;white-space:nowrap}.day .hl{flex:1}
+.badges{display:flex;gap:6px;white-space:nowrap}.badge{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--acc2);color:var(--acc)}
+.body{padding:0 14px 14px;border-top:1px solid var(--line)}.body h4{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+.task{padding:6px 0;border-bottom:1px dashed var(--line)}.tag{font-size:11px;color:var(--mut);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-left:6px}
+ul.items{list-style:none;margin:0;padding:0}ul.items li{padding:3px 0}code{font-size:12px;color:var(--mut)}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}.add{color:var(--add)}.del{color:var(--del)}
+.bar{display:flex;align-items:center;gap:8px;margin:3px 0;font-size:12px}.bar i{display:block;height:8px;background:var(--acc);border-radius:4px}
+.empty{text-align:center;padding:60px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div id="gate" hidden style="max-width:320px;margin:20vh auto;text-align:center"><h1 style="font-size:18px">WorkLogger</h1>
+  <form id="gform"><input type="password" id="gpass" placeholder="Password" autofocus autocomplete="current-password" style="width:100%;padding:8px;margin-bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:6px"><button style="width:100%">Unlock</button></form>
+  <div id="gerr" class="del small" style="margin-top:8px"></div></div>
+<div id="app">
+<header>
+  <h1>WorkLogger</h1><span class="mut small" id="gen"></span><span class="sp"></span>
+  <input type="search" id="q" placeholder="Search commits, PRs, prompts…" size="30">
+  <button id="refresh" title="Re-collect today (needs `main.py serve`)">↻ Refresh today</button>
+</header>
+<main>
+<aside>
+  <div class="panel"><h3>Range</h3>
+    <div class="row" id="presets"></div>
+    <div class="row" style="margin-top:8px"><input type="date" id="from"><input type="date" id="to"></div></div>
+  <div class="panel"><h3>Sources</h3><div class="row" id="sources"></div></div>
+  <div class="panel"><h3>Task type</h3><div class="row" id="types"></div></div>
+  <div class="panel"><h3>Repos <button id="clearRepos" class="small" style="float:right">clear</button></h3><div class="row" id="repos"></div></div>
+  <button id="reset">Reset filters</button>
+</aside>
+<section>
+  <div class="tiles" id="tiles"></div>
+  <div class="chart"><div class="small mut" style="margin-bottom:4px">Commits per day (lines changed as shading)</div><svg id="chart" preserveAspectRatio="none"></svg></div>
+  <div class="panel" style="margin-bottom:16px"><h3>Top repos</h3><div id="top"></div></div>
+  <div id="days"></div>
+</section>
+</main>
+</div>
+<script src="data.js"></script>
+<script>
+function boot(DATA){
+const SRC = {commits:'Commits', prs:'PRs', reviews:'Reviews', sessions:'Claude', meetings:'Meetings'};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const iso = d => d.toISOString().slice(0,10);
+const days = DATA.days.slice().sort((a,b) => b.date.localeCompare(a.date));
+const allRepos = [...new Set(days.flatMap(d => d.stats.repos))].sort();
+const allTypes = [...new Set(days.flatMap(d => (d.tasks||[]).map(t => t.type||'other')))].sort();
+const F = {from:'', to:'', q:'', repos:new Set(), sources:new Set(Object.keys(SRC)), types:new Set()};
+
+function loadHash(){
+  try{const h=JSON.parse(decodeURIComponent(location.hash.slice(1)||'{}'));
+    F.from=h.from||'';F.to=h.to||'';F.q=h.q||'';F.repos=new Set(h.repos||[]);F.types=new Set(h.types||[]);
+    if(h.sources)F.sources=new Set(h.sources);}catch(e){}
+}
+function saveHash(){history.replaceState(null,'','#'+encodeURIComponent(JSON.stringify({from:F.from,to:F.to,q:F.q,repos:[...F.repos],types:[...F.types],sources:[...F.sources]})))}
+
+function preset(n){const t=new Date();F.to=iso(t);if(n==='all'){F.from='';F.to='';}else if(n==='month'){F.from=iso(new Date(t.getFullYear(),t.getMonth(),1));}else{const f=new Date();f.setDate(f.getDate()-(n-1));F.from=iso(f);}render();}
+
+// apply filters to one day -> filtered copy (or null)
+function applyFilters(d){
+  if(F.from && d.date < F.from) return null; if(F.to && d.date > F.to) return null;
+  const q = F.q.toLowerCase(), rp = F.repos;
+  const okRepo = r => !rp.size || rp.has(r);
+  const okQ = (...xs) => !q || xs.join(' ').toLowerCase().includes(q);
+  const out = {date:d.date, headline:d.headline, summary:d.summary};
+  out.commits = F.sources.has('commits') ? d.commits.filter(c => okRepo(c.repo) && okQ(c.message,c.repo)) : [];
+  out.prs = F.sources.has('prs') ? d.prs.filter(p => okRepo(p.repo) && okQ(p.title,p.repo)) : [];
+  out.reviews = F.sources.has('reviews') ? d.reviews.filter(p => okRepo(p.repo) && okQ(p.title,p.repo,p.author)) : [];
+  out.sessions = F.sources.has('sessions') ? d.sessions.filter(s => okRepo(s.project) && okQ(s.project,...s.prompts.map(p=>p.text))) : [];
+  out.meetings = F.sources.has('meetings') && !rp.size ? d.meetings.filter(m => okQ(m.title)) : [];
+  out.tasks = (d.tasks||[]).filter(t => (!F.types.size || F.types.has(t.type||'other')) && (!rp.size || rp.has(t.repo)) && okQ(t.title,t.description,t.repo));
+  const typeOnly = F.types.size > 0;
+  const hit = out.commits.length+out.prs.length+out.reviews.length+out.sessions.length+out.meetings.length;
+  const filtering = q || rp.size || typeOnly;
+  if(typeOnly ? !out.tasks.length : (!hit && !(out.tasks.length && !filtering))) return null;
+  if(filtering && !hit && !out.tasks.length) return null;
+  return out;
+}
+
+function render(){
+  saveHash();
+  $('#from').value=F.from;$('#to').value=F.to;$('#q').value=F.q;
+  document.querySelectorAll('#sources .chip').forEach(c=>c.classList.toggle('on',F.sources.has(c.dataset.k)));
+  document.querySelectorAll('#types .chip').forEach(c=>c.classList.toggle('on',F.types.has(c.dataset.k)));
+  document.querySelectorAll('#repos .chip').forEach(c=>c.classList.toggle('on',F.repos.has(c.dataset.k)));
+  const list = days.map(applyFilters).filter(Boolean);
+  const sum = f => list.reduce((a,d)=>a+f(d),0);
+  const repoCount = {};
+  list.forEach(d => d.commits.forEach(c => repoCount[c.repo]=(repoCount[c.repo]||0)+1));
+  const ins=sum(d=>d.commits.reduce((a,c)=>a+c.insertions,0)), del=sum(d=>d.commits.reduce((a,c)=>a+c.deletions,0));
+  $('#tiles').innerHTML = [['Active days',list.length],['Commits',sum(d=>d.commits.length)],['Lines',`<span class="add">+${ins}</span> <span class="del">−${del}</span>`],
+    ['PRs',sum(d=>d.prs.length)],['Reviews',sum(d=>d.reviews.length)],['Claude sessions',sum(d=>d.sessions.length)],['Meetings',sum(d=>d.meetings.length)]]
+    .map(([k,v])=>`<div class="tile"><span class="mut small">${k}</span><b>${v}</b></div>`).join('');
+  renderChart(list);
+  const top = Object.entries(repoCount).sort((a,b)=>b[1]-a[1]).slice(0,8), mx = top[0]?.[1]||1;
+  $('#top').innerHTML = top.length ? top.map(([r,n])=>`<div class="bar"><span style="width:150px;overflow:hidden;text-overflow:ellipsis">${esc(r)}</span><i style="width:${n/mx*60}%"></i><span class="mut">${n}</span></div>`).join('') : '<span class="mut small">no commits in range</span>';
+  $('#days').innerHTML = list.length ? list.map(dayHtml).join('') : '<div class="empty">Nothing matches these filters.</div>';
+}
+
+function renderChart(list){
+  const svg=$('#chart'), W=1000, H=90; if(!list.length){svg.innerHTML='';return;}
+  const asc=list.slice().reverse(), mx=Math.max(1,...asc.map(d=>d.commits.length)), mxl=Math.max(1,...asc.map(d=>d.commits.reduce((a,c)=>a+c.insertions+c.deletions,0)));
+  const bw=Math.min(40,W/asc.length*0.7), step=W/asc.length;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML=asc.map((d,i)=>{const x=i*step+(step-bw)/2,h=d.commits.length/mx*(H-16),l=d.commits.reduce((a,c)=>a+c.insertions+c.deletions,0)/mxl*(H-16);
+    return `<rect x="${x}" y="${H-l}" width="${bw}" height="${l}" fill="var(--acc)" opacity=".18"/><rect x="${x+bw*.25}" y="${H-h}" width="${bw*.5}" height="${h}" rx="2" fill="var(--acc)"><title>${d.date}: ${d.commits.length} commits</title></rect>`}).join('');
+}
+
+function dayHtml(d){
+  const dt = new Date(d.date+'T12:00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+  const b = [['commits','c'],['prs','PR'],['reviews','rev'],['sessions','cc'],['meetings','mtg']].filter(([k])=>d[k].length).map(([k,l])=>`<span class="badge">${d[k].length} ${l}</span>`).join('');
+  const sec = (t,items) => items.length ? `<h4>${t}</h4><ul class="items">${items.join('')}</ul>` : '';
+  const link = (u,t) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : t;
+  return `<details class="day"><summary><span class="date">${dt}</span><span class="hl">${esc(d.headline)}</span><span class="badges">${b}</span></summary><div class="body">
+  <p>${esc(d.summary)}</p>
+  ${d.tasks.length?`<h4>Tasks</h4>`+d.tasks.map(t=>`<div class="task"><b>${esc(t.title)}</b>${t.repo?`<span class="tag">${esc(t.repo)}</span>`:''}<span class="tag">${esc(t.type||'other')}</span><div class="mut">${esc(t.description)}</div></div>`).join(''):''}
+  ${sec('Pull requests',d.prs.map(p=>`<li>${link(p.url,esc(p.repo)+'#'+p.number)} ${esc(p.title)} <span class="tag">${esc(p.state)}</span></li>`))}
+  ${sec('Reviews',d.reviews.map(p=>`<li>${link(p.url,esc(p.repo)+'#'+p.number)} ${esc(p.title)} <span class="mut">by ${esc(p.author)}</span></li>`))}
+  ${sec('Commits',d.commits.map(c=>`<li><code>${link(c.url,esc(c.sha))}</code> <b>${esc(c.repo)}</b> ${esc(c.message)} <span class="small"><span class="add">+${c.insertions}</span> <span class="del">−${c.deletions}</span></span></li>`))}
+  ${sec('Meetings',d.meetings.map(m=>`<li><code>${esc(m.start)}–${esc(m.end)}</code> ${esc(m.title)}</li>`))}
+  ${sec('Claude Code sessions',d.sessions.map(s=>`<li><b>${esc(s.project)}</b> <span class="mut small">${s.n_prompts} prompts · ${s.tool_calls} tool calls</span><ul class="items" style="margin-left:14px">${s.prompts.slice(0,4).map(p=>`<li class="mut small">› ${esc(p.text.slice(0,140))}</li>`).join('')}</ul></li>`))}
+  </div></details>`;
+}
+
+function init(){
+  $('#gen').textContent = DATA.generated ? 'updated ' + new Date(DATA.generated).toLocaleString() : '';
+  $('#presets').innerHTML = [[7,'7d'],[30,'30d'],['month','This month'],['all','All']].map(([n,l])=>`<button data-n="${n}">${l}</button>`).join('');
+  $('#presets').onclick = e => e.target.dataset.n && preset(isNaN(e.target.dataset.n)?e.target.dataset.n:+e.target.dataset.n);
+  $('#sources').innerHTML = Object.entries(SRC).map(([k,l])=>`<span class="chip" data-k="${k}">${l}</span>`).join('');
+  $('#types').innerHTML = allTypes.map(k=>`<span class="chip" data-k="${esc(k)}">${esc(k)}</span>`).join('') || '<span class="mut small">none yet</span>';
+  $('#repos').innerHTML = allRepos.map(k=>`<span class="chip" data-k="${esc(k)}">${esc(k)}</span>`).join('');
+  const toggle=(name)=>e=>{const k=e.target.dataset.k,set=F[name];if(!k)return;set.has(k)?set.delete(k):set.add(k);render();};
+  $('#sources').onclick=toggle('sources');$('#types').onclick=toggle('types');$('#repos').onclick=toggle('repos');
+  $('#clearRepos').onclick=()=>{F.repos.clear();render();};
+  $('#from').onchange=e=>{F.from=e.target.value;render();};$('#to').onchange=e=>{F.to=e.target.value;render();};
+  let t;$('#q').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{F.q=e.target.value;render();},150);};
+  $('#reset').onclick=()=>{F.from=F.to=F.q='';F.repos.clear();F.types.clear();F.sources=new Set(Object.keys(SRC));render();};
+  $('#refresh').onclick=async()=>{const b=$('#refresh');b.disabled=true;b.textContent='Collecting…';
+    try{const r=await fetch('/api/refresh',{method:'POST'});if(!r.ok)throw 0;location.reload();}
+    catch(e){b.textContent='Needs `main.py serve`';setTimeout(()=>{b.textContent='↻ Refresh today';b.disabled=false;},2500);}};
+}
+loadHash();if(!location.hash)F.from=iso(new Date(Date.now()-29*864e5));
+init();render();
+}
+
+// ---- password gate (published build only: data is AES-GCM encrypted, key = PBKDF2(password))
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function decrypt(pass){
+  const E=window.WORKLOG_ENC,enc=new TextEncoder();
+  const base=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(E.salt),iterations:E.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(E.iv)},key,b64(E.ct))));
+}
+async function unlock(pass){
+  const data=await decrypt(pass);sessionStorage.setItem('wl-pass',pass);
+  document.getElementById('gate').remove();document.getElementById('app').hidden=false;
+  document.getElementById('refresh').hidden=true;boot(data);
+}
+if(window.WORKLOG_ENC){
+  document.getElementById('app').hidden=true;
+  const g=document.getElementById('gate');g.hidden=false;
+  const go=async p=>{try{await unlock(p);}catch(e){document.getElementById('gerr').textContent='Wrong password';}};
+  document.getElementById('gform').onsubmit=e=>{e.preventDefault();go(document.getElementById('gpass').value);};
+  const saved=sessionStorage.getItem('wl-pass');if(saved)go(saved);
+}else{
+  document.getElementById('gate').remove();boot(window.WORKLOG_DATA||{days:[]});
+}
+</script>
+</body>
+</html>

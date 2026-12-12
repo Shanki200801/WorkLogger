@@ -1,5 +1,0 @@
-PyGithub>=2.11,<3
-GitPython>=3.2,<4
-python-dotenv>=1.2,<2
-PyYAML>=6.0.4,<7
-requests>=2.34,<3
